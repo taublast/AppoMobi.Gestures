@@ -20,6 +20,12 @@ public class WheelEventArgs : EventArgs
     public bool IsHorizontal { get; set; }
 
     /// <summary>
+    /// The event asks for zoom, not scroll: Ctrl or Cmd was held, or it is a touchpad pinch, which browsers report as
+    /// a wheel event with Ctrl set and no key held. Set by the browser heads; a zoomable control zooms on it.
+    /// </summary>
+    public bool IsZoom { get; set; }
+
+    /// <summary>
     /// Pixels inside parent view
     /// </summary>
     public PointF Center { get; set; }

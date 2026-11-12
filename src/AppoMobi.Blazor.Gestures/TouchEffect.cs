@@ -222,7 +222,7 @@ public class TouchEffect : IAsyncDisposable
         var args = new TouchActionEventArgs(0, TouchActionType.Wheel, location, null, scale)
         {
             IsInsideView = true,
-            Wheel = new WheelEventArgs { Delta = -w.DeltaY, Center = location }
+            Wheel = new WheelEventArgs { Delta = -w.DeltaY, Center = location, IsZoom = w.Zoom }
         };
         OnTouchAction(args);
 

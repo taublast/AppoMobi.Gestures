@@ -351,7 +351,8 @@ export async function attachCanvasGestures(element, dotNetRef, enabled, lockTouc
                 offsetX: offset.x,
                 offsetY: offset.y,
                 deltaY: event.deltaY ?? 0,
-                buttons: event.buttons ?? 0
+                buttons: event.buttons ?? 0,
+                zoom: !!(event.ctrlKey || event.metaKey) // Ctrl/Cmd + wheel, or a touchpad pinch
             });
 
             if ((policy & POLICY_PREVENT_DEFAULT) !== 0) {
