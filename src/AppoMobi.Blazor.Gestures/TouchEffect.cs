@@ -13,7 +13,7 @@ public class TouchEffect : IAsyncDisposable
     private const int PolicyCapturePointer = 1 << 1;
     private const int PolicyReleasePointer = 1 << 2;
 
-    public static int LongPressTimeMsDefault = 1500;
+    public static int LongPressTimeMsDefault = 750;
     public static float TappedCancelMoveThresholdPoints = 16f;
 
     public int LongPressTimeMs { get; set; } = LongPressTimeMsDefault;

@@ -402,7 +402,7 @@ namespace AppoMobi.Gestures
         #region DEFAULT PARAMETERS
 
         public static int LockTimeTimeMsDefault = 0;
-        public static int LongPressTimeMsDefault = 1500;
+        public static int LongPressTimeMsDefault = 750;
 
         #endregion
 

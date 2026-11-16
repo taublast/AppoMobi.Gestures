@@ -424,12 +424,12 @@ args.Manipulation?.Center        // PointF — centroid of all active pointers
 
 ```csharp
 // MAUI — global defaults
-TouchEffect.LongPressTimeMsDefault = 1500;          // ms
+TouchEffect.LongPressTimeMsDefault = 750;           // ms, the default
 TouchEffect.TappedCancelMoveThresholdPoints = 16f;  // points; movement above this cancels tap
 TouchEffect.LogEnabled = true;
 
 // Blazor — static defaults before creating instances
-TouchEffect.LongPressTimeMsDefault = 1500;
+TouchEffect.LongPressTimeMsDefault = 750;
 TouchEffect.TappedCancelMoveThresholdPoints = 16f;
 ```
 
@@ -452,6 +452,7 @@ args.Manipulation = manipulation;
 
 ## What's New
 
+* **3.11.10** — A long press comes after 0.75 s by default (`TouchEffect.LongPressTimeMsDefault = 750`), closer to the phones' own; set it to any value for your app, or per view with `LongPressTimeMs`.
 * **3.11.9** — Wheel events tell when they ask for zoom (`WheelEventArgs.IsZoom`): Ctrl or Cmd held, or a touchpad pinch. The Blazor canvas passes it from the browser, so a pinch on a touchpad can zoom the control under it.
 * **3.11.8** — Mac: two-finger trackpad scrolling works everywhere and glides on after you lift your fingers, like in native Mac apps. Right click, two-finger click and Control-click now work. iPhone and iPad behave as before.
 * **3.11.7** — iOS and Mac Catalyst: native views inside a view that carries the touch effect get their touch end again. UIKit held back `touchesEnded` for every view below the effect's recognizer, so a native view hosted there (a MAUI `Button` or a `UIView` inside a DrawnUI `SkiaMauiElement`) got the press but never the release: taps never completed and the next touch was swallowed. The effect's own events were not affected. Regression tests for this run on the iOS simulator and Mac Catalyst: `dev/apple-touch-tests.sh`.
