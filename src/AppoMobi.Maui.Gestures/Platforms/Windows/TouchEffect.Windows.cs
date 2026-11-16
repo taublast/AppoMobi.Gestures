@@ -39,6 +39,7 @@ namespace AppoMobi.Gestures
                 frameworkElement.PointerMoved += OnPointerMoved;
                 frameworkElement.PointerReleased += OnPointerReleased;
                 frameworkElement.PointerExited += OnPointerExited;
+                frameworkElement.PointerCaptureLost += OnPointerCaptureLost;
                 frameworkElement.PointerWheelChanged += OnWheelChanged;
                 frameworkElement.PointerEntered += OnPointerEntered;
             }
@@ -52,6 +53,7 @@ namespace AppoMobi.Gestures
                 frameworkElement.PointerMoved -= OnPointerMoved;
                 frameworkElement.PointerReleased -= OnPointerReleased;
                 frameworkElement.PointerExited -= OnPointerExited;
+                frameworkElement.PointerCaptureLost -= OnPointerCaptureLost;
                 frameworkElement.PointerWheelChanged -= OnWheelChanged;
                 frameworkElement.PointerEntered -= OnPointerEntered;
             }
@@ -230,8 +232,8 @@ namespace AppoMobi.Gestures
                         // Consumer doesn't want control - release pointer and enable system manipulation to allow parent
                         if (capturedPointerIds.Contains(args.Pointer.PointerId))
                         {
+                            capturedPointerIds.Remove(args.Pointer.PointerId); // first: our own release is not a lost capture
                             frameworkElement.ReleasePointerCapture(args.Pointer);
-                            capturedPointerIds.Remove(args.Pointer.PointerId);
                             frameworkElement.ManipulationMode = ManipulationModes.System;
                             System.Diagnostics.Debug.WriteLine("Windows: Pointer RELEASED + ManipulationMode.System - releasing to parent");
                         }
@@ -304,8 +306,8 @@ namespace AppoMobi.Gestures
                 {
                     if (capturedPointerIds.Contains(args.Pointer.PointerId))
                     {
+                        capturedPointerIds.Remove(args.Pointer.PointerId); // first: our own release is not a lost capture
                         frameworkElement.ReleasePointerCapture(args.Pointer);
-                        capturedPointerIds.Remove(args.Pointer.PointerId);
                     }
                 }
             }
@@ -316,6 +318,23 @@ namespace AppoMobi.Gestures
         }
 
         void OnPointerExited(object sender, PointerRoutedEventArgs args)
+        {
+            // a captured pointer leaving the control keeps its press: its moves go on coming until the button is
+            // released (or the capture is lost), as on the other platforms
+            if (capturedPointerIds.Contains(args.Pointer.PointerId))
+                return;
+            EndPress(sender, args);
+        }
+
+        /// <summary>The capture went away while pressed (the window lost focus, another element took it): the press ends there.</summary>
+        void OnPointerCaptureLost(object sender, PointerRoutedEventArgs args)
+        {
+            if (!capturedPointerIds.Remove(args.Pointer.PointerId) || !activePointerIds.Contains(args.Pointer.PointerId))
+                return;
+            EndPress(sender, args);
+        }
+
+        void EndPress(object sender, PointerRoutedEventArgs args)
         {
             try
             {
@@ -330,8 +349,8 @@ namespace AppoMobi.Gestures
                     {
                         if (capturedPointerIds.Contains(args.Pointer.PointerId))
                         {
+                            capturedPointerIds.Remove(args.Pointer.PointerId); // first: our own release is not a lost capture
                             frameworkElement.ReleasePointerCapture(args.Pointer);
-                            capturedPointerIds.Remove(args.Pointer.PointerId);
                         }
                         _currentPressedButtons = 0;
                     }
