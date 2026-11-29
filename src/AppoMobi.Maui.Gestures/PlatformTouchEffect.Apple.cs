@@ -22,6 +22,7 @@ namespace AppoMobi.Gestures
         {
             if (args.Type != TouchActionType.Pressed)
                 return;
+            Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} Pressed stoppedAgo={(ScrollStoppedAt > 0 ? Foundation.NSProcessInfo.ProcessInfo.SystemUptime - ScrollStoppedAt : -1):0.000}"); // TEMP-LOG
             if (ScrollStoppedAt > 0 && Foundation.NSProcessInfo.ProcessInfo.SystemUptime - ScrollStoppedAt < 0.5)
                 args.PreventDefault = true;
             ScrollStoppedAt = 0;

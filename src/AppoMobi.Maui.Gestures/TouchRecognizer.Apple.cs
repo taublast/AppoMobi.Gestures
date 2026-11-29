@@ -129,6 +129,7 @@ namespace AppoMobi.Gestures
 
         void StartMomentum(PointF point, PointF velocity)
         {
+            Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} StartMomentum vy={velocity.Y:0}"); // TEMP-LOG
             StopMomentum();
             var minimum = 50 * TouchEffect.Density;
             if (Math.Abs(velocity.X) < minimum && Math.Abs(velocity.Y) < minimum)
@@ -151,6 +152,7 @@ namespace AppoMobi.Gestures
 
         void StopMomentum()
         {
+            if (_momentumLink != null) Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} StopMomentum (running) v={_momentumVelocity.Y:0}"); // TEMP-LOG
             _momentumLink?.Invalidate();
             _momentumLink = null;
         }
@@ -197,6 +199,7 @@ namespace AppoMobi.Gestures
         /// <param name="gesture">The UIPanGestureRecognizer triggering the action.</param>
         private void HandlePan(UIPanGestureRecognizer gesture)
         {
+            Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} pan={(gesture == _childPanGestureRecognizer ? "trackpad" : "wheel")} state={gesture.State} moved={_scrollMoved} endedByTouch={_scrollEndedByTouch} momentum={_momentumLink != null} t={gesture.TranslationInView(_view).Y:0.0} v={gesture.VelocityInView(_view).Y:0}"); // TEMP-LOG
             if (gesture.State == UIGestureRecognizerState.Began)
             {
                 // fingers landing on the trackpad (a new scroll, or the start of a tap-to-click) stop the coasting one
@@ -417,6 +420,7 @@ namespace AppoMobi.Gestures
         [Export("gestureRecognizer:shouldReceiveTouch:")]
         public bool ShouldReceiveTouch(UIGestureRecognizer recognizer, UITouch touch)
         {
+            Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} ShouldReceiveTouch rec={(recognizer == _childPanGestureRecognizer ? "trackpad" : recognizer == _wheelPanGestureRecognizer ? "wheel" : recognizer == _twoFingerTapRecognizer ? "twoFingerTap" : recognizer.GetType().Name)} touch={touch.Type} phase={touch.Phase} momentum={_momentumLink != null}"); // TEMP-LOG
             // For the child pan recognizer (scroll handler), reject direct touches
             // Only accept trackpad/mouse scroll events (which don't come through as touches)
             if (recognizer == _childPanGestureRecognizer || recognizer == _wheelPanGestureRecognizer)
@@ -526,6 +530,7 @@ namespace AppoMobi.Gestures
 
         private void HandleHover(UIHoverGestureRecognizer recognizer)
         {
+            Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} hover state={recognizer.State} momentum={_momentumLink != null}"); // TEMP-LOG
             if (_parent == null || IsViewOrAncestorHidden(this.View))
                 return;
 
@@ -612,6 +617,7 @@ namespace AppoMobi.Gestures
         // touches = touches of interest; evt = all touches of type UITouch
         public override void TouchesBegan(NSSet touches, UIEvent evt)
         {
+            Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} TouchesBegan state={State} buttons={evt?.ButtonMask} momentum={_momentumLink != null}"); // TEMP-LOG
             // a touch or a click stops a coasting trackpad scroll; that press only stops it, it taps nothing (as a press
             // that stops a fling), the next press taps
             StopMomentumByTouch();
@@ -733,6 +739,7 @@ namespace AppoMobi.Gestures
 
         public override void TouchesEnded(NSSet touches, UIEvent evt)
         {
+            Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} TouchesEnded state={State} buttons={evt?.ButtonMask}"); // TEMP-LOG
             base.TouchesEnded(touches, evt);
 
             _parent.CountFingers = (int)NumberOfTouches;
@@ -811,6 +818,7 @@ namespace AppoMobi.Gestures
 
         public override void TouchesCancelled(NSSet touches, UIEvent evt)
         {
+            Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} TouchesCancelled state={State}"); // TEMP-LOG
             base.TouchesCancelled(touches, evt);
 
             foreach (UITouch touch in touches.Cast<UITouch>())
