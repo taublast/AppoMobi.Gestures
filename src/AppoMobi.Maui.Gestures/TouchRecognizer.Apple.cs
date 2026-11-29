@@ -126,6 +126,9 @@ namespace AppoMobi.Gestures
         private bool _scrollEndedByTouch;
 
         private bool _scrollMoved; // the trackpad scroll moved since it began
+        private bool _scrollCaughtGlide; // the trackpad scroll began on a coasting one: fingers landed to stop it
+        private double _scrollTravel; // points the trackpad scroll moved since it began
+        private PointF _scrollHeld; // pixels held back while fingers that caught a coasting list have not scrolled yet
 
         void StartMomentum(PointF point, PointF velocity)
         {
@@ -203,9 +206,12 @@ namespace AppoMobi.Gestures
             if (gesture.State == UIGestureRecognizerState.Began)
             {
                 // fingers landing on the trackpad (a new scroll, or the start of a tap-to-click) stop the coasting one
+                _scrollCaughtGlide = _momentumLink != null;
                 StopMomentumByTouch();
                 _scrollEndedByTouch = false;
                 _scrollMoved = false;
+                _scrollTravel = 0;
+                _scrollHeld = PointF.Empty;
             }
 
             if (_scrollEndedByTouch && gesture == _childPanGestureRecognizer)
@@ -218,7 +224,10 @@ namespace AppoMobi.Gestures
             {
                 // fingers that landed and lifted without scrolling (a tap) start no coasting: UIKit still reports the
                 // velocity of the scroll before
-                if (!_scrollMoved)
+                // fingers landing on a coasting list to stop it (a soft tap) move it a few points too: that is no new
+                // flick, the list stays stopped as in native Mac apps
+                // ponytail: fixed 24 pt travel tells a tap from a re-flick; make it time-based if short re-flicks get eaten
+                if (!_scrollMoved || _scrollCaughtGlide && _scrollTravel < 24)
                     return;
                 var location = gesture.LocationInView(_view);
                 var velocity = gesture.VelocityInView(_view);
@@ -250,8 +259,18 @@ namespace AppoMobi.Gestures
                 if (delta.X != 0 || delta.Y != 0)
                 {
                     _scrollMoved = true;
+                    _scrollTravel += Math.Abs(translation.X) + Math.Abs(translation.Y);
                     Debug.WriteLine(
                         $"[Pan/Scroll] Delta: ({delta.X:F2}, {delta.Y:F2}) at ({point.X:F0}, {point.Y:F0})");
+
+                    // fingers that landed on a coasting list hold their few points until they really scroll: a soft tap
+                    // that stops the list does not nudge it
+                    _scrollHeld = new PointF(_scrollHeld.X + delta.X, _scrollHeld.Y + delta.Y);
+                    gesture.SetTranslation(CGPoint.Empty, _view);
+                    if (_scrollCaughtGlide && _scrollTravel < 24)
+                        return;
+                    delta = _scrollHeld;
+                    _scrollHeld = PointF.Empty;
 
                     // Fire wheel event for scroll
                     _parent.FireEventScroll(0, point, delta);
