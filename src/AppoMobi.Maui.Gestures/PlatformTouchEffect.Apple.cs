@@ -83,6 +83,7 @@ namespace AppoMobi.Gestures
                     DeviceType = deviceType,
                     Pressure = pressure
                 };
+                MarkPressThatStopsScroll(args);
 
                 FormsEffect?.OnTouchAction(args);
             }
