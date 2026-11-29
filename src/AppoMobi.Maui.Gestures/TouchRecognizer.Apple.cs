@@ -22,6 +22,21 @@ namespace AppoMobi.Gestures
         /// <summary>Fingers landed on the trackpad. Main thread.</summary>
         public static event Action FingersLanded;
 
+        /// <summary>macOS's own momentum after a trackpad swipe moved, in points (dx, dy, same sign as a UIKit pan's
+        /// translation). Main thread.</summary>
+        public static event Action<double, double> MomentumScrolled;
+
+        /// <summary>macOS ended its momentum: it ran out, or fingers touched the trackpad to stop it. Main thread.</summary>
+        public static event Action MomentumEnded;
+
+        /// <summary>The monitor runs: the system momentum is available.</summary>
+        public static bool Active => _monitor != IntPtr.Zero;
+
+        const nuint MomentumBegan = 0x1, MomentumChanged = 0x4, MomentumEndedPhase = 0x8, MomentumCancelled = 0x10;
+
+        [System.Runtime.InteropServices.DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
+        static extern double SendDouble(IntPtr receiver, IntPtr selector);
+
         [System.Runtime.InteropServices.DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
         static extern unsafe IntPtr SendAddMonitor(IntPtr receiver, IntPtr selector, ulong mask, ObjCRuntime.BlockLiteral* handler);
 
@@ -53,9 +68,16 @@ namespace AppoMobi.Gestures
             try
             {
                 var phase = SendUInt(nsEvent, ObjCRuntime.Selector.GetHandle("phase"));
-                Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} NSEvent scroll phase={phase} momentumPhase={SendUInt(nsEvent, ObjCRuntime.Selector.GetHandle("momentumPhase"))}"); // TEMP-LOG
+                var momentum = SendUInt(nsEvent, ObjCRuntime.Selector.GetHandle("momentumPhase"));
+                var dx = SendDouble(nsEvent, ObjCRuntime.Selector.GetHandle("scrollingDeltaX"));
+                var dy = SendDouble(nsEvent, ObjCRuntime.Selector.GetHandle("scrollingDeltaY"));
+                Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} NSEvent scroll phase={phase} momentumPhase={momentum} dy={dy:0.0}"); // TEMP-LOG
                 if ((phase & (PhaseMayBegin | PhaseBegan)) != 0)
                     FingersLanded?.Invoke();
+                if ((momentum & (MomentumBegan | MomentumChanged)) != 0 && (dx != 0 || dy != 0))
+                    MomentumScrolled?.Invoke(dx, dy);
+                else if ((momentum & (MomentumEndedPhase | MomentumCancelled)) != 0)
+                    MomentumEnded?.Invoke();
             }
             catch (Exception e)
             {
@@ -181,6 +203,10 @@ namespace AppoMobi.Gestures
         private CADisplayLink _momentumLink;
         private PointF _momentumVelocity; // pixels per second
         private PointF _momentumPoint;
+        private bool _systemMomentum; // Mac: the coasting follows macOS's own momentum (MacTrackpadTouch)
+
+        /// <summary>A trackpad scroll is coasting after the fingers lifted.</summary>
+        bool Coasting => _momentumLink != null || _systemMomentum;
         private double _momentumLast;
 
         // a touch or a click ended the trackpad scroll: what that scroll still sends (its end, macOS momentum) moves
@@ -203,31 +229,56 @@ namespace AppoMobi.Gestures
             _momentumPoint = point;
             _momentumVelocity = velocity;
             _momentumLast = 0;
-            _momentumLink = CADisplayLink.Create(OnMomentumFrame);
 #if MACCATALYST
             MacTrackpadTouch.FingersLanded += OnFingersLanded;
+            if (MacTrackpadTouch.Active)
+            {
+                // the coasting is macOS's own: the curve every Mac app follows, and it ends when the fingers touch the
+                // trackpad, also for a soft tap macOS keeps to itself
+                _systemMomentum = true;
+                MacTrackpadTouch.MomentumScrolled += OnSystemMomentum;
+                MacTrackpadTouch.MomentumEnded += OnSystemMomentumEnded;
+                return;
+            }
 #endif
+            _momentumLink = CADisplayLink.Create(OnMomentumFrame);
             _momentumLink.AddToRunLoop(NSRunLoop.Main, NSRunLoopMode.Common);
         }
 
         /// <summary>A touch stops the coasting scroll; the press that comes with it then taps nothing.</summary>
         void StopMomentumByTouch()
         {
-            if (_momentumLink != null && _parent != null)
+            if (Coasting && _parent != null)
                 _parent.ScrollStoppedAt = NSProcessInfo.ProcessInfo.SystemUptime;
             StopMomentum();
         }
 
 #if MACCATALYST
         void OnFingersLanded() => StopMomentumByTouch();
+
+        void OnSystemMomentum(double dx, double dy)
+        {
+            if (_parent == null || _disposed)
+            {
+                StopMomentum();
+                return;
+            }
+            _parent.FireEventScroll(0, _momentumPoint,
+                new PointF((float)(dx * TouchEffect.Density), (float)(dy * TouchEffect.Density)));
+        }
+
+        void OnSystemMomentumEnded() => StopMomentum();
 #endif
 
         void StopMomentum()
         {
+            if (Coasting) Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} StopMomentum (running) system={_systemMomentum} v={_momentumVelocity.Y:0}"); // TEMP-LOG
 #if MACCATALYST
             MacTrackpadTouch.FingersLanded -= OnFingersLanded;
+            MacTrackpadTouch.MomentumScrolled -= OnSystemMomentum;
+            MacTrackpadTouch.MomentumEnded -= OnSystemMomentumEnded;
 #endif
-            if (_momentumLink != null) Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} StopMomentum (running) v={_momentumVelocity.Y:0}"); // TEMP-LOG
+            _systemMomentum = false;
             _momentumLink?.Invalidate();
             _momentumLink = null;
         }
@@ -278,7 +329,7 @@ namespace AppoMobi.Gestures
             if (gesture.State == UIGestureRecognizerState.Began)
             {
                 // fingers landing on the trackpad (a new scroll, or the start of a tap-to-click) stop the coasting one
-                _scrollCaughtGlide = _momentumLink != null;
+                _scrollCaughtGlide = Coasting;
                 StopMomentumByTouch();
                 _scrollEndedByTouch = false;
                 _scrollMoved = false;
