@@ -11,6 +11,18 @@ namespace AppoMobi.Gestures
         UIView _appleView;
         TouchRecognizer _touchRecognizer;
 
+        /// <summary>The next press stopped a coasting trackpad scroll: it taps nothing and starts no long press.</summary>
+        internal bool NextPressStopsScroll;
+
+        void MarkPressThatStopsScroll(TouchActionEventArgs args)
+        {
+            if (args.Type != TouchActionType.Pressed)
+                return;
+            if (NextPressStopsScroll)
+                args.PreventDefault = true;
+            NextPressStopsScroll = false;
+        }
+
         public void FireEvent(long id, TouchActionType actionType, PointF point)
         {
             try
@@ -19,6 +31,7 @@ namespace AppoMobi.Gestures
                 args.Wheel = Wheel;
                 args.NumberOfTouches = CountFingers;
                 args.IsInsideView = isInsideView;
+                MarkPressThatStopsScroll(args);
 
                 FormsEffect?.OnTouchAction(args);
 

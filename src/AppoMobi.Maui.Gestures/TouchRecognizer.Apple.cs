@@ -599,7 +599,10 @@ namespace AppoMobi.Gestures
         public override void TouchesBegan(NSSet touches, UIEvent evt)
         {
             Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} TouchesBegan state={State}"); // TEMP-LOG
-            StopMomentum(); // a touch or a click stops a coasting trackpad scroll
+            // a touch or a click stops a coasting trackpad scroll; that press only stops it, it taps nothing (as a press
+            // that stops a fling), the next press taps
+            _parent.NextPressStopsScroll = _momentumLink != null;
+            StopMomentum();
             _scrollEndedByTouch = true;
 
             base.TouchesBegan(touches, evt);
