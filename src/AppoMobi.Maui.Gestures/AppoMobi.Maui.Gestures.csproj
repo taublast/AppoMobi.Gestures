@@ -30,6 +30,7 @@
 	</PropertyGroup>
 
   <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!--<PackageReleaseNotes>Under construction</PackageReleaseNotes>-->
     <Title>AppoMobi.Maui.Gestures</Title>
     <Description>Gestures effect and helpers for .NET MAUI</Description>

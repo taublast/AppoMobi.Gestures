@@ -8,6 +8,65 @@ using UIKit;
 namespace AppoMobi.Gestures
 {
 #if MACCATALYST
+    /// <summary>
+    /// macOS sends a scroll event in phase MayBegin (or Began) when fingers land on the trackpad, also to end a coasting
+    /// scroll, and then often keeps that touch to itself: UIKit passes neither on. An app-wide AppKit event monitor sees
+    /// it, so a soft tap stops the library's coasting scroll as it stops a native one.
+    /// </summary>
+    static class MacTrackpadTouch
+    {
+        const ulong ScrollWheelMask = 1UL << 22; // NSEventMaskScrollWheel
+        const nuint PhaseBegan = 0x1, PhaseMayBegin = 0x20;
+        static IntPtr _monitor;
+
+        /// <summary>Fingers landed on the trackpad. Main thread.</summary>
+        public static event Action FingersLanded;
+
+        [System.Runtime.InteropServices.DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
+        static extern unsafe IntPtr SendAddMonitor(IntPtr receiver, IntPtr selector, ulong mask, ObjCRuntime.BlockLiteral* handler);
+
+        [System.Runtime.InteropServices.DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
+        static extern nuint SendUInt(IntPtr receiver, IntPtr selector);
+
+        public static unsafe void Ensure()
+        {
+            if (_monitor != IntPtr.Zero)
+                return;
+            try
+            {
+                var nsEvent = ObjCRuntime.Class.GetHandle("NSEvent");
+                if (nsEvent == IntPtr.Zero)
+                    return;
+                delegate* unmanaged<IntPtr, IntPtr, IntPtr> trampoline = &OnEvent;
+                using var block = new ObjCRuntime.BlockLiteral(trampoline, null, typeof(MacTrackpadTouch), nameof(OnEvent));
+                _monitor = SendAddMonitor(nsEvent, ObjCRuntime.Selector.GetHandle("addLocalMonitorForEventsMatchingMask:handler:"), ScrollWheelMask, &block);
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine(e);
+            }
+        }
+
+        [System.Runtime.InteropServices.UnmanagedCallersOnly]
+        static IntPtr OnEvent(IntPtr block, IntPtr nsEvent)
+        {
+            try
+            {
+                var phase = SendUInt(nsEvent, ObjCRuntime.Selector.GetHandle("phase"));
+                Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} NSEvent scroll phase={phase} momentumPhase={SendUInt(nsEvent, ObjCRuntime.Selector.GetHandle("momentumPhase"))}"); // TEMP-LOG
+                if ((phase & (PhaseMayBegin | PhaseBegan)) != 0)
+                    FingersLanded?.Invoke();
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine(e);
+            }
+            return nsEvent; // the event goes on as usual
+        }
+    }
+#endif
+
+#if MACCATALYST
     class TouchRecognizer : UIGestureRecognizer, IUIGestureRecognizerDelegate, IUIContextMenuInteractionDelegate
 #else
     class TouchRecognizer : UIGestureRecognizer, IUIGestureRecognizerDelegate
@@ -76,6 +135,9 @@ namespace AppoMobi.Gestures
         {
             if (_childPanGestureRecognizer != null)
                 return;
+#if MACCATALYST
+            MacTrackpadTouch.Ensure();
+#endif
 
             // trackpad (continuous: coasts on after the fingers lift) and mouse wheel (discrete notches) apart
             _childPanGestureRecognizer = new UIPanGestureRecognizer(HandlePan)
@@ -142,6 +204,9 @@ namespace AppoMobi.Gestures
             _momentumVelocity = velocity;
             _momentumLast = 0;
             _momentumLink = CADisplayLink.Create(OnMomentumFrame);
+#if MACCATALYST
+            MacTrackpadTouch.FingersLanded += OnFingersLanded;
+#endif
             _momentumLink.AddToRunLoop(NSRunLoop.Main, NSRunLoopMode.Common);
         }
 
@@ -153,8 +218,15 @@ namespace AppoMobi.Gestures
             StopMomentum();
         }
 
+#if MACCATALYST
+        void OnFingersLanded() => StopMomentumByTouch();
+#endif
+
         void StopMomentum()
         {
+#if MACCATALYST
+            MacTrackpadTouch.FingersLanded -= OnFingersLanded;
+#endif
             if (_momentumLink != null) Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} StopMomentum (running) v={_momentumVelocity.Y:0}"); // TEMP-LOG
             _momentumLink?.Invalidate();
             _momentumLink = null;
