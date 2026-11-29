@@ -125,6 +125,8 @@ namespace AppoMobi.Gestures
         // nothing until a new scroll begins, as in native Mac apps
         private bool _scrollEndedByTouch;
 
+        private bool _scrollMoved; // the trackpad scroll moved since it began
+
         void StartMomentum(PointF point, PointF velocity)
         {
             StopMomentum();
@@ -137,6 +139,14 @@ namespace AppoMobi.Gestures
             _momentumLast = 0;
             _momentumLink = CADisplayLink.Create(OnMomentumFrame);
             _momentumLink.AddToRunLoop(NSRunLoop.Main, NSRunLoopMode.Common);
+        }
+
+        /// <summary>A touch stops the coasting scroll; the press that comes with it then taps nothing.</summary>
+        void StopMomentumByTouch()
+        {
+            if (_momentumLink != null && _parent != null)
+                _parent.ScrollStoppedAt = NSProcessInfo.ProcessInfo.SystemUptime;
+            StopMomentum();
         }
 
         void StopMomentum()
@@ -189,8 +199,10 @@ namespace AppoMobi.Gestures
         {
             if (gesture.State == UIGestureRecognizerState.Began)
             {
-                StopMomentum(); // a new scroll takes over from the coasting one
+                // fingers landing on the trackpad (a new scroll, or the start of a tap-to-click) stop the coasting one
+                StopMomentumByTouch();
                 _scrollEndedByTouch = false;
+                _scrollMoved = false;
             }
 
             if (_scrollEndedByTouch && gesture == _childPanGestureRecognizer)
@@ -201,6 +213,10 @@ namespace AppoMobi.Gestures
 
             if (gesture.State == UIGestureRecognizerState.Ended && gesture == _childPanGestureRecognizer && _parent != null)
             {
+                // fingers that landed and lifted without scrolling (a tap) start no coasting: UIKit still reports the
+                // velocity of the scroll before
+                if (!_scrollMoved)
+                    return;
                 var location = gesture.LocationInView(_view);
                 var velocity = gesture.VelocityInView(_view);
                 StartMomentum(
@@ -230,6 +246,7 @@ namespace AppoMobi.Gestures
                 // Only fire if there's actual movement
                 if (delta.X != 0 || delta.Y != 0)
                 {
+                    _scrollMoved = true;
                     Debug.WriteLine(
                         $"[Pan/Scroll] Delta: ({delta.X:F2}, {delta.Y:F2}) at ({point.X:F0}, {point.Y:F0})");
 
@@ -597,8 +614,7 @@ namespace AppoMobi.Gestures
         {
             // a touch or a click stops a coasting trackpad scroll; that press only stops it, it taps nothing (as a press
             // that stops a fling), the next press taps
-            _parent.NextPressStopsScroll = _momentumLink != null;
-            StopMomentum();
+            StopMomentumByTouch();
             _scrollEndedByTouch = true;
 
             base.TouchesBegan(touches, evt);

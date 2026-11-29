@@ -11,16 +11,20 @@ namespace AppoMobi.Gestures
         UIView _appleView;
         TouchRecognizer _touchRecognizer;
 
-        /// <summary>The next press stopped a coasting trackpad scroll: it taps nothing and starts no long press.</summary>
-        internal bool NextPressStopsScroll;
+        /// <summary>
+        /// When a touch, a click or fingers landing on the trackpad last stopped a coasting trackpad scroll (system uptime,
+        /// seconds; 0 none). The press that comes with it (a click, or a tap-to-click which arrives a moment after the
+        /// fingers landed) only stops the scroll: it taps nothing and starts no long press, as a press that stops a fling.
+        /// </summary>
+        internal double ScrollStoppedAt;
 
         void MarkPressThatStopsScroll(TouchActionEventArgs args)
         {
             if (args.Type != TouchActionType.Pressed)
                 return;
-            if (NextPressStopsScroll)
+            if (ScrollStoppedAt > 0 && Foundation.NSProcessInfo.ProcessInfo.SystemUptime - ScrollStoppedAt < 0.5)
                 args.PreventDefault = true;
-            NextPressStopsScroll = false;
+            ScrollStoppedAt = 0;
         }
 
         public void FireEvent(long id, TouchActionType actionType, PointF point)
