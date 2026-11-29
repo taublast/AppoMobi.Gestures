@@ -452,6 +452,7 @@ args.Manipulation = manipulation;
 
 ## What's New
 
+* **3.11.12** — Mac: a two-finger trackpad swipe glides on with macOS's own momentum, like in every Mac app, and a tap or click on the trackpad stops it on the first try. The tap that stops it taps nothing; the next one does.
 * **3.11.11** — Windows: a drag that leaves the control keeps going until the button is released, as on the other platforms.
 * **3.11.10** — A long press comes after 0.75 s by default (`TouchEffect.LongPressTimeMsDefault = 750`), closer to the phones' own; set it to any value for your app, or per view with `LongPressTimeMs`.
 * **3.11.9** — Wheel events tell when they ask for zoom (`WheelEventArgs.IsZoom`): Ctrl or Cmd held, or a touchpad pinch. The Blazor canvas passes it from the browser, so a pinch on a touchpad can zoom the control under it.
