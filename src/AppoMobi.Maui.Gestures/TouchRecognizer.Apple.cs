@@ -276,7 +276,18 @@ namespace AppoMobi.Gestures
                 new PointF((float)(dx * TouchEffect.Density), (float)(dy * TouchEffect.Density)));
         }
 
-        void OnSystemMomentumEnded() => StopMomentum();
+        void OnSystemMomentumEnded()
+        {
+            // fingers touching the trackpad end macOS's momentum and only then report landing (MayBegin, a millisecond
+            // later): wait that moment, so the touch still counts as one that stopped a coasting list and its click taps
+            // nothing; a momentum that ran out stops here
+            var wait = ++_systemMomentumWait;
+            NSTimer.CreateScheduledTimer(0.05, false, _ =>
+            {
+                if (wait == _systemMomentumWait && _systemMomentum)
+                    StopMomentum();
+            });
+        }
 #endif
 
         void StopMomentum()
