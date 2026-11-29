@@ -127,6 +127,7 @@ namespace AppoMobi.Gestures
 
         void StartMomentum(PointF point, PointF velocity)
         {
+            Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} StartMomentum vy={velocity.Y:0}"); // TEMP-LOG
             StopMomentum();
             var minimum = 50 * TouchEffect.Density;
             if (Math.Abs(velocity.X) < minimum && Math.Abs(velocity.Y) < minimum)
@@ -175,6 +176,7 @@ namespace AppoMobi.Gestures
                 return;
             }
 
+            Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} momentum dy={delta.Y:0.0}"); // TEMP-LOG
             _parent.FireEventScroll(0, _momentumPoint, delta);
         }
 
@@ -187,6 +189,7 @@ namespace AppoMobi.Gestures
         /// <param name="gesture">The UIPanGestureRecognizer triggering the action.</param>
         private void HandlePan(UIPanGestureRecognizer gesture)
         {
+            Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} pan={(gesture == _childPanGestureRecognizer ? "trackpad" : "wheel")} state={gesture.State} ended={_scrollEndedByTouch} t={gesture.TranslationInView(_view).Y:0.0} v={gesture.VelocityInView(_view).Y:0}"); // TEMP-LOG
             if (gesture.State == UIGestureRecognizerState.Began)
             {
                 StopMomentum(); // a new scroll takes over from the coasting one
@@ -595,6 +598,7 @@ namespace AppoMobi.Gestures
         // touches = touches of interest; evt = all touches of type UITouch
         public override void TouchesBegan(NSSet touches, UIEvent evt)
         {
+            Console.WriteLine($"PANDBG {DateTime.Now:HH:mm:ss.fff} TouchesBegan state={State}"); // TEMP-LOG
             StopMomentum(); // a touch or a click stops a coasting trackpad scroll
             _scrollEndedByTouch = true;
 
