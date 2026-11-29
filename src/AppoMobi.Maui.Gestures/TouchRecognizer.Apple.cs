@@ -121,6 +121,10 @@ namespace AppoMobi.Gestures
         private PointF _momentumPoint;
         private double _momentumLast;
 
+        // a touch or a click ended the trackpad scroll: what that scroll still sends (its end, macOS momentum) moves
+        // nothing until a new scroll begins, as in native Mac apps
+        private bool _scrollEndedByTouch;
+
         void StartMomentum(PointF point, PointF velocity)
         {
             StopMomentum();
@@ -184,7 +188,16 @@ namespace AppoMobi.Gestures
         private void HandlePan(UIPanGestureRecognizer gesture)
         {
             if (gesture.State == UIGestureRecognizerState.Began)
+            {
                 StopMomentum(); // a new scroll takes over from the coasting one
+                _scrollEndedByTouch = false;
+            }
+
+            if (_scrollEndedByTouch && gesture == _childPanGestureRecognizer)
+            {
+                gesture.SetTranslation(CGPoint.Empty, _view);
+                return;
+            }
 
             if (gesture.State == UIGestureRecognizerState.Ended && gesture == _childPanGestureRecognizer && _parent != null)
             {
@@ -583,6 +596,7 @@ namespace AppoMobi.Gestures
         public override void TouchesBegan(NSSet touches, UIEvent evt)
         {
             StopMomentum(); // a touch or a click stops a coasting trackpad scroll
+            _scrollEndedByTouch = true;
 
             base.TouchesBegan(touches, evt);
 
