@@ -203,10 +203,12 @@ namespace AppoMobi.Gestures
         private CADisplayLink _momentumLink;
         private PointF _momentumVelocity; // pixels per second
         private PointF _momentumPoint;
-        private bool _systemMomentum; // Mac: the coasting follows macOS's own momentum (MacTrackpadTouch)
+        private bool _systemMomentum; // Mac: waiting for or following macOS's own momentum (MacTrackpadTouch)
+        private bool _systemMomentumMoving; // Mac: macOS's momentum moved the list since the fingers lifted
+        private int _systemMomentumWait; // Mac: which lift the momentum wait belongs to
 
-        /// <summary>A trackpad scroll is coasting after the fingers lifted.</summary>
-        bool Coasting => _momentumLink != null || _systemMomentum;
+        /// <summary>A trackpad scroll is coasting after the fingers lifted (on the Mac: macOS's momentum moves it).</summary>
+        bool Coasting => _momentumLink != null || _systemMomentum && _systemMomentumMoving;
         private double _momentumLast;
 
         // a touch or a click ended the trackpad scroll: what that scroll still sends (its end, macOS momentum) moves
@@ -238,6 +240,14 @@ namespace AppoMobi.Gestures
                 _systemMomentum = true;
                 MacTrackpadTouch.MomentumScrolled += OnSystemMomentum;
                 MacTrackpadTouch.MomentumEnded += OnSystemMomentumEnded;
+                // a slow lift gets no momentum from macOS: stop waiting for it, or the next click would count as one
+                // that stops a coasting list
+                var wait = ++_systemMomentumWait;
+                NSTimer.CreateScheduledTimer(0.15, false, _ =>
+                {
+                    if (wait == _systemMomentumWait && _systemMomentum && !_systemMomentumMoving)
+                        StopMomentum();
+                });
                 return;
             }
 #endif
@@ -263,6 +273,7 @@ namespace AppoMobi.Gestures
                 StopMomentum();
                 return;
             }
+            _systemMomentumMoving = true;
             _parent.FireEventScroll(0, _momentumPoint,
                 new PointF((float)(dx * TouchEffect.Density), (float)(dy * TouchEffect.Density)));
         }
@@ -279,6 +290,7 @@ namespace AppoMobi.Gestures
             MacTrackpadTouch.MomentumEnded -= OnSystemMomentumEnded;
 #endif
             _systemMomentum = false;
+            _systemMomentumMoving = false;
             _momentumLink?.Invalidate();
             _momentumLink = null;
         }
