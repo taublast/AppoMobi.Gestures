@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
 namespace AppoMobi.Gestures;
@@ -401,13 +402,33 @@ public class TouchEffect : IAsyncDisposable
     {
         var cts = new CancellationTokenSource();
         _longPressCts = cts;
-        _ = Task.Delay(LongPressTimeMs, cts.Token).ContinueWith(t =>
+        _ = LongPressAfterDelay(downArgs, cts.Token);
+    }
+
+    private async Task LongPressAfterDelay(TouchActionEventArgs downArgs, CancellationToken cancel)
+    {
+        const int lateTimerMs = 50;
+        var delay = LongPressTimeMs;
+        var clock = Stopwatch.StartNew();
+        try
         {
-            if (t.IsCanceled || _lockLongPress || _lastDown == null || downArgs.PreventDefault)
-                return;
-            _isLongPressing = true;
-            _listener?.OnGestureEvent(TouchActionType.Pressing, downArgs, TouchActionResult.LongPressing);
-        }, TaskContinuationOptions.NotOnCanceled);
+            await Task.Delay(delay, cancel);
+
+            // The page was busy past the long press time: the finger's release may still wait in the browser's queue.
+            // Decide a moment later, after that release, which cancels this: a short tap stays a tap.
+            if (clock.ElapsedMilliseconds - delay >= lateTimerMs)
+                await Task.Delay(lateTimerMs, cancel);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (_lockLongPress || _lastDown == null || downArgs.PreventDefault)
+            return;
+
+        _isLongPressing = true;
+        _listener?.OnGestureEvent(TouchActionType.Pressing, downArgs, TouchActionResult.LongPressing);
     }
 
     private void CancelLongPress()

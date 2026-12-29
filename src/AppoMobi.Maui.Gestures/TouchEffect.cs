@@ -533,6 +533,16 @@ namespace AppoMobi.Gestures
             // Stop timer after first tick - we only need one notification
             _longPressTimer.Stop();
 
+            // The UI thread was busy past the long press time: the finger's release may still wait in its queue. Decide a
+            // moment later, after that release, which stops the timer: a short tap stays a tap.
+            if (_longPressClock.ElapsedMilliseconds - LongPressTimeMs >= LateTimerMs)
+            {
+                _longPressClock.Reset();
+                _longPressTimer.Interval = TimeSpan.FromMilliseconds(LateTimerMs);
+                _longPressTimer.Start();
+                return;
+            }
+
             // Process the long press if not locked
             if (!lockLongPress && lastDown != null)
             {
@@ -577,6 +587,11 @@ namespace AppoMobi.Gestures
         // Single timer instance to reuse
         private IDispatcherTimer _longPressTimer;
 
+        private const int LateTimerMs = 50;
+
+        // runs from the press; reset (0) once the late timer waits its extra moment
+        private readonly Stopwatch _longPressClock = new();
+
         private enum LongPressState
         {
             Idle,
@@ -617,6 +632,7 @@ namespace AppoMobi.Gestures
             _longPressState = LongPressState.Pending;
 
             // Start the timer
+            _longPressClock.Restart();
             _longPressTimer.Start();
         }
 
