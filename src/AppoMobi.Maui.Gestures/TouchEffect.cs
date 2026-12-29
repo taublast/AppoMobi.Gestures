@@ -404,6 +404,9 @@ namespace AppoMobi.Gestures
         public static int LockTimeTimeMsDefault = 0;
         public static int LongPressTimeMsDefault = 750;
 
+        /// <summary>Longest pause in milliseconds between two taps that still count as one series (double tap, five taps...).</summary>
+        public static int MultiTapGapMsDefault = 350;
+
         #endregion
 
         #region INSTANCE PARAMETERS

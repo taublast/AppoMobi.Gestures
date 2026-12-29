@@ -15,6 +15,9 @@ public class TouchEffect : IAsyncDisposable
     private const int PolicyReleasePointer = 1 << 2;
 
     public static int LongPressTimeMsDefault = 750;
+
+    /// <summary>Longest pause in milliseconds between two taps that still count as one series (double tap, five taps...).</summary>
+    public static int MultiTapGapMsDefault = 350;
     public static float TappedCancelMoveThresholdPoints = 16f;
 
     public int LongPressTimeMs { get; set; } = LongPressTimeMsDefault;
