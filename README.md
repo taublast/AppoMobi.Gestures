@@ -452,6 +452,7 @@ args.Manipulation = manipulation;
 
 ## What's New
 
+* **3.11.13** — A short tap is a tap also when the app is busy at that moment: the time counts from the touch itself (MAUI, Blazor).
 * **3.11.12** — Mac: a two-finger trackpad swipe glides on with macOS's own momentum, like in every Mac app, and a tap or click on the trackpad stops it on the first try. The tap that stops it taps nothing; the next one does.
 * **3.11.11** — Windows: a drag that leaves the control keeps going until the button is released, as on the other platforms.
 * **3.11.10** — A long press comes after 0.75 s by default (`TouchEffect.LongPressTimeMsDefault = 750`), closer to the phones' own; set it to any value for your app, or per view with `LongPressTimeMs`.
