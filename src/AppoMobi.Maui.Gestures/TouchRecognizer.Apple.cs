@@ -53,7 +53,8 @@ namespace AppoMobi.Gestures
                 if (nsEvent == IntPtr.Zero)
                     return;
                 delegate* unmanaged<IntPtr, IntPtr, IntPtr> trampoline = &OnEvent;
-                using var block = new ObjCRuntime.BlockLiteral(trampoline, null, typeof(MacTrackpadTouch), nameof(OnEvent));
+                // NSEvent (NSEvent), spelled out: looking it up by the method's name fails in a fully trimmed app
+                using var block = new ObjCRuntime.BlockLiteral(trampoline, null, "@@?@");
                 _monitor = SendAddMonitor(nsEvent, ObjCRuntime.Selector.GetHandle("addLocalMonitorForEventsMatchingMask:handler:"), ScrollWheelMask, &block);
             }
             catch (Exception e)
