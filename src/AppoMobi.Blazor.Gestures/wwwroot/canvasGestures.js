@@ -250,7 +250,7 @@ export async function attachCanvasGestures(element, dotNetRef, enabled, lockTouc
 
     registerDensityRef(dotNetRef);
 
-    const activeDirectPointers = new Set();
+    const activeDirectPointers = new Map(); // touch and pen pointers counted as down, each with its last event
 
     // Lock keeps every touch; any other mode shares the pans the page can scroll in (see pageScrollAxes)
     const updateTouchAction = () => {
@@ -291,7 +291,9 @@ export async function attachCanvasGestures(element, dotNetRef, enabled, lockTouc
             }
 
             if (type === 'pointerdown' && isDirectTouchPointer) {
-                activeDirectPointers.add(event.pointerId);
+                activeDirectPointers.set(event.pointerId, event);
+            } else if (type === 'pointermove' && activeDirectPointers.has(event.pointerId)) {
+                activeDirectPointers.set(event.pointerId, event);
             }
 
             if ((type === 'pointerup' || type === 'pointercancel') && isDirectTouchPointer) {
@@ -343,6 +345,35 @@ export async function attachCanvasGestures(element, dotNetRef, enabled, lockTouc
 
         invokePointer('pointercancel', event);
     };
+
+    // The browser's own count of fingers decides who is down: iPhone Safari can take a running touch for its page swipe
+    // and never report its end, and the next finger would count as the second one of a pinch. Whoever is still counted
+    // when the first finger lands, or when no finger is left, is cancelled (a cancel is no tap).
+    const countedFingers = () => [...activeDirectPointers.values()].filter((e) => e.pointerType === 'touch');
+    const dropFingers = () => {
+        for (const event of countedFingers()) {
+            activeDirectPointers.delete(event.pointerId);
+            invokePointer('pointercancel', event);
+        }
+    };
+    const pageListeners = new AbortController();
+    const onPage = (target, name, handler) =>
+        target.addEventListener(name, handler, { capture: true, passive: true, signal: pageListeners.signal });
+    onPage(window, 'pointerdown', (event) => {
+        if (event.pointerType === 'touch' && event.isPrimary) dropFingers();
+    });
+    onPage(window, 'touchstart', (event) => {
+        // one finger on the glass, but the browser called it the second: it starts anew as the first
+        const counted = countedFingers();
+        if (event.touches.length !== 1 || counted.length < 2) return;
+        dropFingers();
+        invokePointer('pointerdown', counted[counted.length - 1]);
+    });
+    for (const name of ['touchend', 'touchcancel']) {
+        onPage(window, name, (event) => { if (!event.touches.length) dropFingers(); });
+    }
+    onPage(window, 'pagehide', dropFingers);
+    onPage(document, 'visibilitychange', () => { if (document.hidden) dropFingers(); });
 
     const wheelHandler = (event) => {
         const offset = getOffset(element, event);
@@ -432,6 +463,7 @@ export async function attachCanvasGestures(element, dotNetRef, enabled, lockTouc
         documentHandlers,
         dotNetRef,
         cleanup: () => {
+            pageListeners.abort();
             window.removeEventListener('resize', updateTouchAction);
             pageObserver?.disconnect();
             element.removeAttribute('data-appomobi-touch');
