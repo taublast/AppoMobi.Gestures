@@ -349,30 +349,51 @@ export async function attachCanvasGestures(element, dotNetRef, enabled, lockTouc
     // The browser's own count of fingers decides who is down: iPhone Safari can take a running touch for its page swipe
     // and never report its end, and the next finger would count as the second one of a pinch. Whoever is still counted
     // when the first finger lands, or when no finger is left, is cancelled (a cancel is no tap).
+    // One of two fingers can lose its end too while the other stays down: a counted finger whose touch is gone from the
+    // list every touch event carries is cancelled; the finger a touchend is about ends with its own pointerup.
     const countedFingers = () => [...activeDirectPointers.values()].filter((e) => e.pointerType === 'touch');
-    const dropFingers = () => {
+    const touchOf = new Map(); // pointer id -> Touch.identifier, matched by place at its touchstart
+    const dropFingers = (isLost) => {
         for (const event of countedFingers()) {
+            if (isLost && !isLost(event)) continue;
             activeDirectPointers.delete(event.pointerId);
             invokePointer('pointercancel', event);
         }
+    };
+    const matchTouches = (event) => {
+        for (const id of [...touchOf.keys()]) if (!activeDirectPointers.has(id)) touchOf.delete(id);
+        for (const touch of event.changedTouches) {
+            const far = (e) => Math.hypot(e.clientX - touch.clientX, e.clientY - touch.clientY);
+            const near = countedFingers().filter((e) => !touchOf.has(e.pointerId)).sort((a, b) => far(a) - far(b))[0];
+            if (near) touchOf.set(near.pointerId, touch.identifier);
+        }
+    };
+    const dropLostFingers = (event) => {
+        const known = new Set([...event.touches, ...(event.type === 'touchend' ? event.changedTouches : [])].map((t) => t.identifier));
+        dropFingers((e) => touchOf.has(e.pointerId) && !known.has(touchOf.get(e.pointerId)));
     };
     const pageListeners = new AbortController();
     const onPage = (target, name, handler) =>
         target.addEventListener(name, handler, { capture: true, passive: true, signal: pageListeners.signal });
     onPage(window, 'pointerdown', (event) => {
-        if (event.pointerType === 'touch' && event.isPrimary) dropFingers();
+        if (event.pointerType !== 'touch') return;
+        touchOf.delete(event.pointerId); // a browser may give a new finger an old number
+        if (event.isPrimary) dropFingers();
     });
     onPage(window, 'touchstart', (event) => {
+        matchTouches(event);
+        dropLostFingers(event);
         // one finger on the glass, but the browser called it the second: it starts anew as the first
         const counted = countedFingers();
         if (event.touches.length !== 1 || counted.length < 2) return;
         dropFingers();
         invokePointer('pointerdown', counted[counted.length - 1]);
     });
+    onPage(window, 'touchmove', dropLostFingers);
     for (const name of ['touchend', 'touchcancel']) {
-        onPage(window, name, (event) => { if (!event.touches.length) dropFingers(); });
+        onPage(window, name, (event) => { if (event.touches.length) dropLostFingers(event); else dropFingers(); });
     }
-    onPage(window, 'pagehide', dropFingers);
+    onPage(window, 'pagehide', () => dropFingers());
     onPage(document, 'visibilitychange', () => { if (document.hidden) dropFingers(); });
 
     const wheelHandler = (event) => {
