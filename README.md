@@ -454,7 +454,7 @@ args.Manipulation = manipulation;
 
 ## What's New
 
-* **3.11.14** — Blazor: one-finger swipes stay one-finger swipes on iPhone, also after Safari's own page swipe took a touch.
+* **3.11.14** — Blazor: one-finger swipes stay one-finger swipes on iPhone, also after Safari's own page swipe took a touch. MAUI, Blazor: a long press comes while the finger rests; past 16 points of movement it is a scroll or a drag (`TouchEffect.TappedCancelMoveThresholdPoints`).
 * **3.11.13** — A short tap is a tap also when the app is busy at that moment (MAUI, Blazor). `TouchEffect.MultiTapGapMsDefault` (350 ms) sets the longest pause between the taps of a double tap for frameworks that count taps, such as DrawnUI.
 * **3.11.12** — Mac: a two-finger trackpad swipe glides on with macOS's own momentum, like in every Mac app, and a tap or click on the trackpad stops it on the first try. The tap that stops it taps nothing; the next one does.
 * **3.11.11** — Windows: a drag that leaves the control keeps going until the button is released, as on the other platforms.
