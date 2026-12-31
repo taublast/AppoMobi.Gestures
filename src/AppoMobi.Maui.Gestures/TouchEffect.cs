@@ -857,7 +857,11 @@ namespace AppoMobi.Gestures
                             //Debug.WriteLine($"[TOUCH] added movement, S: {args.Manipulation.Scale:0.00}/{args.Manipulation.ScaleTotal:0.00} R: {args.Manipulation.Rotation:0.00}/{args.Manipulation.RotationTotal:0.00}, touches {args.Manipulation.TouchesCount}");
                         }
 
-                        if (action != TouchActionType.Moved)
+                        // a finger that moved past the tap's limit scrolls or drags: no long press any more
+                        if (!lockLongPress
+                            && (action != TouchActionType.Moved
+                                || Math.Abs(args.Distance.Total.X) >= _thresholdCancelTapIfMovePixels
+                                || Math.Abs(args.Distance.Total.Y) >= _thresholdCancelTapIfMovePixels))
                         {
                             lockLongPress = true;
                             DisableLongPressingTimer();

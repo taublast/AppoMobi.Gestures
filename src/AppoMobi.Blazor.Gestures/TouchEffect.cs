@@ -283,6 +283,15 @@ public class TouchEffect : IAsyncDisposable
             if (manipulation != null)
                 args.Manipulation = manipulation;
 
+            // a finger that moved past the tap's limit scrolls or drags: no long press any more
+            if (!_lockLongPress
+                && (Math.Abs(args.Distance.Total.X) >= _thresholdCancelTapPixels
+                    || Math.Abs(args.Distance.Total.Y) >= _thresholdCancelTapPixels))
+            {
+                _lockLongPress = true;
+                CancelLongPress();
+            }
+
             if (!args.IsInsideView && !Draggable)
             {
                 action = TouchActionType.Exited;
